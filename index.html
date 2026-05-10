@@ -1,0 +1,402 @@
+<!DOCTYPE html>
+<html lang="zh-TW">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>超級醫生：人體探索掃描儀 V2.6</title>
+    <script src="https://cdn.jsdelivr.net/npm/jsqr@1.4.0/dist/jsQR.min.js"></script>
+    <style>
+        :root {
+            --primary: #FF9A9E; --secondary: #FECFEF; --accent: #A1C4FD;
+            --bg-color: #FDFBFB; --text-main: #4A4A4A; --success: #32CD32;
+        }
+
+        body {
+            margin: 0; padding: 0;
+            font-family: 'Comic Sans MS', 'Microsoft JhengHei', sans-serif;
+            background-color: var(--bg-color); color: var(--text-main);
+            overflow: hidden; /* 保持最外層不滾動 */
+        }
+
+        /* --- 頂部標題 (修改：改為左對齊) --- */
+        header {
+            background: none; box-shadow: none; color: #764ba2;
+            text-align: left; padding: 20px 0 20px 40px; /* 左邊留 40px 間距 */
+            font-size: 32px; font-weight: bold;
+            position: relative; z-index: 100;
+            pointer-events: none;
+        }
+
+        .switch-btn {
+            position: absolute; right: 40px; top: 20px;
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            color: white; border: none; padding: 10px 25px; font-size: 18px;
+            border-radius: 25px; cursor: pointer; font-weight: bold;
+            box-shadow: 0 4px 10px rgba(0,0,0,0.1); transition: 0.3s;
+            pointer-events: auto;
+        }
+        .switch-btn:hover { transform: scale(1.05); box-shadow: 0 6px 15px rgba(0,0,0,0.2); }
+
+        /* =========================================
+           1. 學習介面
+           ========================================= */
+        #learning-mode {
+            width: 100vw; height: 88vh; display: flex; justify-content: center; align-items: center;
+            padding-top: 20px; position: relative; /* 為了讓導引文字定位 */
+        }
+
+        /* 🌟 學習頁面左側導引文字樣式 */
+        .guide-text {
+            position: absolute;
+            left: 50px;
+            top: 50%;
+            transform: translateY(-50%);
+            z-index: 50;
+            width: 220px;
+            background: white;
+            padding: 25px;
+            border-radius: 25px;
+            border: 3px dashed var(--accent);
+            box-shadow: 0 10px 20px rgba(0,0,0,0.05);
+            font-size: 22px;
+            font-weight: bold;
+            color: #764ba2;
+            line-height: 1.6;
+            text-align: center;
+            animation: float 3s ease-in-out infinite;
+        }
+
+        @keyframes float {
+            0%, 100% { transform: translateY(-50%) translateX(0px); }
+            50% { transform: translateY(-55%) translateX(5px); }
+        }
+
+        .learning-container {
+            position: relative; width: 1000px; height: 800px;
+         
+            background: white; border-radius: 40px;
+            box-shadow: 0 20px 50px rgba(0,0,0,0.05);
+            display: flex; justify-content: center; align-items: center;
+            overflow: hidden; border: none;
+        }
+
+        .body-stack {
+            position: relative; height: 95%; width: 350px;
+            display: flex; justify-content: center; align-items: center;
+        }
+
+        .base-body { height: 70%; width: auto; opacity: 0.7; z-index: 1; position: relative; top: -90px; }
+
+        .organ-img {
+            position: absolute; object-fit: contain; z-index: 10;
+            filter: drop-shadow(0 5px 10px rgba(0,0,0,0.1));
+            cursor: pointer; transition: 0.3s; transform: translate(-50%, -50%);
+        }
+        .organ-img:hover { transform: translate(-50%, -50%) scale(1.15); z-index: 20; }
+
+        .brain-pos { top: 10%; left: 50%; width: 65px; } 
+        .heart-pos { top: 28%; left: 51%; width: 80px; z-index: 15; } 
+        .lung-pos  { top: 28%; left: 50%; width: 130px; z-index: 5; } 
+        .liver-pos { top: 36%; left: 45%; width: 80px; } 
+        .stomach-pos { top: 36%; left: 55%; width: 80px; } 
+        .kidney-pos { top: 40%; left: 50%; width: 120px; z-index: 8;} 
+        .intestine-pos { top: 43%; left: 50%; width: 90px; } 
+
+        .kidney-hitbox {
+            position: absolute; width: 30px; height: 20px; top: 43%; left: 50%;
+            transform: translate(-50%, -50%); z-index: 50; cursor: pointer;
+        }
+
+        .body-stack:has(.kidney-hitbox:hover) .kidney-pos {
+            transform: translate(-50%, -50%) scale(1.15); z-index: 20;
+        }
+
+        /* --- 標籤與直線連線 --- */
+        .label-group { position: absolute; display: flex; align-items: center; cursor: pointer; z-index: 30; }
+        .label-btn {
+            background: white; border: 2px solid var(--accent); padding: 10px 20px;
+            border-radius: 15px; font-size: 18px; font-weight: bold; color: #4A90E2;
+            box-shadow: 0 4px 6px rgba(0,0,0,0.05); transition: 0.3s;
+        }
+        .label-group:hover .label-btn { background: var(--accent); color: white; transform: translateY(-3px); }
+        .line { height: 2px; background: #BDC3C7; }
+        .label-left { flex-direction: row; }
+        .label-left .line { width: 80px; margin-left: 10px; } 
+        .label-right { flex-direction: row-reverse; }
+        .label-right .line { width: 80px; margin-right: 10px; } 
+
+        #btn-brain { top: 22%; left: 40px; }
+        #btn-lung  { top: 36%; left: 10px; }
+        #btn-stomach { top: 50%; left: 40px; }
+        #btn-intestine { top: 60.5%; left: 40px; } 
+        #btn-heart { top: 36%; right: 40px; } 
+        #btn-liver { top: 50%; right: 10px; }
+        #btn-kidney { top: 53.5%; right: 40px; } 
+
+        /* --- 知識解說彈窗 Modal --- */
+        #knowledge-modal {
+            display: none; position: fixed; top: 0; left: 0; width: 100%; height: 100%;
+            background: rgba(0,0,0,0.4); backdrop-filter: blur(8px);
+            z-index: 1000; justify-content: center; align-items: center;
+        }
+        .modal-card {
+            background: white; width: 85%; max-width: 850px; border-radius: 40px;
+            padding: 50px; position: relative; display: flex; gap: 40px; align-items: center;
+            box-shadow: 0 30px 60px rgba(0,0,0,0.2);
+        }
+        .modal-card img { width: 300px; filter: drop-shadow(0 15px 30px rgba(0,0,0,0.1)); }
+        .modal-info-text h2 { font-size: 45px; margin: 0; color: #764ba2; }
+        .modal-info-text .tag { display: inline-block; background: #F0F4FF; color: #4A90E2; padding: 5px 15px; border-radius: 10px; margin: 10px 0 20px; font-weight: bold; }
+        .modal-info-text p { font-size: 22px; line-height: 1.8; color: #555; text-align: justify; }
+        .close-btn { position: absolute; top: 30px; right: 40px; font-size: 40px; cursor: pointer; color: #CCC; }
+
+        /* =========================================
+           2. 遊戲介面 (修改：強制顯示垂直滾輪軌道)
+           ========================================= */
+        #game-mode { 
+            display: none; height: 88vh; padding: 20px; gap: 20px; 
+            overflow-y: scroll; /* 🌟 讓滾輪軌道一開始就在 */
+        }
+        .col { background: white; border-radius: 25px; padding: 25px; box-shadow: 0 10px 30px rgba(0,0,0,0.05); display: flex; flex-direction: column; align-items: center; }
+        .camera-wrapper { position: relative; width: 100%; aspect-ratio: 4/3; background: #222; border-radius: 20px; overflow: hidden; }
+        #video { width: 100%; height: 100%; object-fit: cover; }
+        .scan-line { position: absolute; top: 0; left: 0; width: 100%; height: 4px; background: var(--success); box-shadow: 0 0 15px var(--success); animation: scan 3s linear infinite; }
+        @keyframes scan { from { top: 0; } to { top: 100%; } }
+        
+        .body-game-box { position: relative; height: 100%; width: 100%; display: flex; justify-content: center; align-items: center; }
+        
+        .pos-dot { 
+            position: absolute; width: 45px; height: 45px; background: white; 
+            border: 4px solid var(--primary); border-radius: 50%; display: flex; 
+            justify-content: center; align-items: center; font-weight: bold; 
+            transform: translate(-50%, -50%); z-index: 50; opacity: 0.6;
+        }
+        
+        .game-pos-A { top: 5%; left: 50%; } 
+        .game-pos-B { top: 27%; left: 50%;} 
+        .game-pos-C { top: 43%; left: 50%; } 
+        .game-pos-D { top: 55%; left: 50%; } 
+        
+        .placed-organ { position: absolute; width: 80px; transform: translate(-50%, -50%) scale(0); transition: 0.5s cubic-bezier(0.175, 0.885, 0.32, 1.275); z-index: 40; }
+        .placed-organ.active { transform: translate(-50%, -50%) scale(1); }
+
+        .game-organ-brain { top: 5%; left: 50%; width: 65px; z-index: 41;} 
+        .game-organ-heart { top: 27%; left: 50%; width: 75px; z-index: 44;} 
+        .game-organ-lung  { top: 30%; left: 50%; width: 130px; z-index: 43;} 
+        .game-organ-liver { top: 43%; left: 45%; width: 75px; z-index: 41;} 
+        .game-organ-stomach { top: 43%; left: 54%; width: 75px; z-index: 41;} 
+        .game-organ-kidney { top: 55%; left: 50%; width: 110px; z-index: 40;} 
+        .game-organ-intestine { top: 55%; left: 50%; width: 85px; z-index: 43;}
+
+        #next-btn {
+            display: none; width: 100%; margin-top: 15px; padding: 12px;
+            background: #FF8C00; color: white; border: none; border-radius: 15px;
+            font-size: 20px; font-weight: bold; cursor: pointer;
+            box-shadow: 0 4px 6px rgba(0,0,0,0.1); transition: 0.3s;
+        }
+        #next-btn:hover { background: #e07b00; transform: translateY(-2px); box-shadow: 0 6px 10px rgba(0,0,0,0.15); }
+    </style>
+</head>
+<body>
+
+    <header>
+        🩺 超級醫生：人體探索掃描儀
+        <button id="mode-switch-btn" class="switch-btn" onclick="toggleMode()">開始挑戰遊戲 🎮</button>
+    </header>
+
+    <div id="learning-mode">
+        <div class="guide-text">
+            💡 <br>點選器官或標籤<br>學習該器官的<br>相關知識喔！
+        </div>
+
+        <div class="learning-container">
+            <div class="body-stack">
+                <img src="img/body_base.png" class="base-body" alt="底圖">
+                <img src="img/brain.png" class="organ-img brain-pos" onclick="openKnowledge('brain')">
+                <img src="img/heart.png" class="organ-img heart-pos" onclick="openKnowledge('heart')">
+                <img src="img/lung.png" class="organ-img lung-pos" onclick="openKnowledge('lung')">
+                <img src="img/liver.png" class="organ-img liver-pos" onclick="openKnowledge('liver')">
+                <img src="img/stomach.png" class="organ-img stomach-pos" onclick="openKnowledge('stomach')">
+                <img src="img/kidney.png" class="organ-img kidney-pos" onclick="openKnowledge('kidney')">
+                <img src="img/intestine.png" class="organ-img intestine-pos" onclick="openKnowledge('intestine')">
+
+                <div class="kidney-hitbox" onclick="openKnowledge('kidney')"></div>
+            </div>
+        </div>
+    </div>
+
+    <div id="knowledge-modal">
+        <div class="modal-card">
+            <span class="close-btn" onclick="closeKnowledge()">×</span>
+            <img id="modal-img" src="" alt="器官">
+            <div class="modal-info-text">
+                <h2 id="modal-title">器官名稱</h2>
+                <div class="tag" id="modal-tag">主要器官</div>
+                <p id="modal-info">詳細解說內容...</p>
+            </div>
+        </div>
+    </div>
+
+    <div id="game-mode">
+        <div class="col" style="flex:1;">
+            <h2 style="color:#764ba2; margin-top:0;">📸 醫療影像掃描</h2>
+            <div class="camera-wrapper">
+                <video id="video" playsinline></video>
+                <div class="scan-line"></div>
+            </div>
+            <p id="status" style="font-weight:bold; color:var(--success); margin-top:20px; font-size:18px;">掃描儀就緒...請對準卡片</p>
+            <canvas id="canvas" style="display:none;"></canvas>
+        </div>
+
+        <div class="col" style="flex:1.2;">
+            <div class="body-game-box" id="game-body-area">
+                <img src="img/body_base.png" style="height:110%; opacity:0.8; position:relative; top:-10px;">
+                <div class="pos-dot game-pos-A">A</div>
+                <div class="pos-dot game-pos-B">B</div>
+                <div class="pos-dot game-pos-C">C</div>
+                <div class="pos-dot game-pos-D">D</div>
+            </div>
+        </div>
+
+        <div class="col" style="flex:1;">
+            <div style="background:#F0F4FF; padding:25px; border-radius:20px; width:100%; box-sizing:border-box;">
+                <h3 style="margin-top:0; color:#4A90E2; font-size:24px;">🎯 當前任務</h3>
+                <p id="task-text" style="font-size:20px; line-height:1.6;">準備好後，請根據螢幕提示掃描卡片！</p>
+            </div>
+            <div style="background:#FDF5E6; padding:25px; border-radius:20px; width:100%; box-sizing:border-box; margin-top:20px; position:relative;">
+                <h3 style="margin-top:0; color:#FF8C00; font-size:22px;">📚 醫生知識補給</h3>
+                <p id="game-info-text" style="font-size:18px; line-height:1.5; color:#555;">成功解答後，這裡會出現解說喔！</p>
+                <button id="next-btn" onclick="goToNextQuestion()">進入下一題 ➡️</button>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        const organsData = [
+            { id: "brain", name: "大腦 Brain", tag: "控制中樞", img: "img/brain.png", posLabel: "A", posId: "pos_A", info: "大腦負責思考、感覺、發出指令，住在頭蓋骨裡，它是人體最高的總司令部！", question: "負責思考、感覺、發出指令的人體總司令部" },
+            { id: "heart", name: "心臟 Heart", tag: "循環幫浦", img: "img/heart.png", posLabel: "B", posId: "pos_B", info: "心臟日夜不停地跳動，像一台幫浦，把鮮紅的血液送到全身每個細胞。", question: "日夜不停跳動，像幫浦一樣把血液送到全身的器官" },
+            { id: "lung", name: "肺臟 Lungs", tag: "呼吸工廠", img: "img/lung.png", posLabel: "B", posId: "pos_B", info: "肺部讓我們可以呼吸，把空氣中的氧氣換給血液使用。", question: "讓我們可以呼吸，把空氣中氧氣換給血液使用的器官" },
+            { id: "stomach", name: "胃 Stomach", tag: "消化攪拌機", img: "img/stomach.png", posLabel: "C", posId: "pos_C", info: "胃會分泌胃液，像攪拌機一樣把我們吃下去的食物攪碎，變成容易吸收的樣子。", question: "分泌胃液，像攪拌機一樣把食物攪碎的器官" },
+            { id: "liver", name: "肝臟 Liver", tag: "解毒實驗室", img: "img/liver.png", posLabel: "C", posId: "pos_C", info: "肝臟負責過濾血液中的毒素，並儲存我們身體需要的能量，是非常忙碌的解毒工廠。", question: "負責過濾血液毒素，並儲存身體能量的解毒工廠" },
+            { id: "intestine", name: "腸子 Intestine", tag: "營養吸收道", img: "img/intestine.png", posLabel: "D", posId: "pos_D", info: "小腸負責吸收食物精華，大腸則把殘渣變成便便排出身體，是非常長的消化通道。", question: "吸收食物精華，並把殘渣變成便便排出的長長通道" },
+            { id: "kidney", name: "腎臟 Kidney", tag: "血液過濾器", img: "img/kidney.png", posLabel: "D", posId: "pos_D", info: "腎臟成對位於後腰，負責過濾血液中的廢物變成尿液排出，維持身體水分和鹽分的平衡。", question: "位於後腰，過濾血液廢物變成尿液排出並維持水分平衡的器官" }
+        ];
+
+        function openKnowledge(id) {
+            const organ = organsData.find(o => o.id === id);
+            if(organ) {
+                document.getElementById('modal-img').src = organ.img;
+                document.getElementById('modal-title').textContent = organ.name;
+                document.getElementById('modal-tag').textContent = organ.tag;
+                document.getElementById('modal-info').textContent = organ.info;
+                document.getElementById('knowledge-modal').style.display = 'flex';
+            }
+        }
+        function closeKnowledge() { document.getElementById('knowledge-modal').style.display = 'none'; }
+
+        let isGameMode = false;
+        function toggleMode() {
+            isGameMode = !isGameMode;
+            document.getElementById('learning-mode').style.display = isGameMode ? 'none' : 'flex';
+            document.getElementById('game-mode').style.display = isGameMode ? 'flex' : 'none';
+            document.getElementById('mode-switch-btn').textContent = isGameMode ? '返回學習模式 📖' : '開始挑戰遊戲 🎮';
+            if(isGameMode) { initCamera(); startGame(); }
+        }
+
+        const video = document.getElementById("video");
+        const canvas = document.getElementById("canvas").getContext("2d");
+        const statusMsg = document.getElementById("status");
+        const taskText = document.getElementById("task-text");
+        const gameInfoText = document.getElementById("game-info-text");
+        const nextBtn = document.getElementById("next-btn");
+
+        function initCamera() {
+            navigator.mediaDevices.getUserMedia({ video: { facingMode: "environment" } }).then(stream => {
+                video.srcObject = stream; video.play(); requestAnimationFrame(tick);
+                statusMsg.textContent = "掃描儀已啟動 🟢 請將卡片置於鏡頭前方";
+                statusMsg.style.color = "var(--success)";
+            }).catch(err => {
+                statusMsg.textContent = "請允許使用相機權限！";
+                statusMsg.style.color = "red";
+            });
+        }
+
+        function startGame() {
+            document.querySelectorAll('.placed-organ').forEach(n => n.remove()); 
+            sequence = [...organsData].sort(() => Math.random() - 0.5); 
+            currentIdx = 0; 
+            nextBtn.style.display = "none";
+            showTask();
+        }
+
+        function showTask() {
+            const target = sequence[currentIdx];
+            if(!target) { 
+                taskText.innerHTML = "🏆 恭喜！所有任務挑戰完成！"; 
+                gameInfoText.innerHTML = "太棒了！你已經成功認識了所有的人體器官！";
+                return; 
+            }
+            step = 1;
+            gameInfoText.innerHTML = "成功解答後，這裡會出現解說喔！"; 
+            taskText.innerHTML = `🔍 請找出身體中：<br>【<b style="color:#d946ef; font-size:22px;">${target.question}</b>】<br>並掃描該器官的卡片！`;
+        }
+
+        function goToNextQuestion() {
+            nextBtn.style.display = "none";
+            currentIdx++;
+            showTask();
+        }
+
+        function tick() {
+            if (isGameMode && video.readyState === video.HAVE_ENOUGH_DATA) {
+                const cvs = document.getElementById("canvas");
+                cvs.width = video.videoWidth; cvs.height = video.videoHeight;
+                canvas.drawImage(video, 0, 0, cvs.width, cvs.height);
+                const code = jsQR(canvas.getImageData(0, 0, cvs.width, cvs.height).data, cvs.width, cvs.height);
+                if (code) handleQR(code.data.trim());
+            }
+            requestAnimationFrame(tick);
+        }
+
+        let lastScan = 0;
+        let step = 1;
+        function handleQR(data) {
+            if(Date.now() - lastScan < 2000) return; 
+            const target = sequence[currentIdx];
+            
+            if(step === 1) {
+                if(data === target.id) {
+                    lastScan = Date.now();
+                    statusMsg.textContent = "✅ 答對了！器官卡片掃描成功！";
+                    const organNameOnly = target.name.split(' ')[0];
+                    taskText.innerHTML = `📍 第二階段：<br>請找出【<b style="color:#e11d48; font-size:26px;">${organNameOnly}</b>】的位置，<br>並掃描正確位置代號的卡片 (A/B/C/D)`;
+                    step = 2;
+                } else {
+                    lastScan = Date.now();
+                    statusMsg.textContent = "❌ 拿錯卡片囉！";
+                }
+            } else if(step === 2) {
+                if(data.includes(target.posLabel)) {
+                    lastScan = Date.now();
+                    statusMsg.textContent = "✅ 位置完全正確！"; 
+                    placeOrganOnGameBody(target);
+                    gameInfoText.innerHTML = `<b>${target.name} 解說：</b><br>${target.info}`;
+                    step = 3; 
+                    nextBtn.style.display = "block"; 
+                } else {
+                    lastScan = Date.now();
+                    statusMsg.textContent = "❌ 位置不太對喔！";
+                }
+            }
+        }
+
+        function placeOrganOnGameBody(organ) {
+            const img = document.createElement('img');
+            img.src = organ.img;
+            img.className = `placed-organ game-organ-${organ.id}`; 
+            document.getElementById('game-body-area').appendChild(img);
+            setTimeout(() => img.classList.add('active'), 50);
+        }
+    </script>
+</body>
+</html>
